@@ -1,11 +1,15 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  AlertTriangle,
   ArrowLeft,
   BookOpen,
+  Cloud,
+  CloudOff,
   Globe,
   HelpCircle,
   Layers,
   Music,
+  RefreshCw,
   Settings,
   Sliders,
   Volume2,
@@ -22,6 +26,7 @@ import {
   applyStudentRuleReset,
   resolveRuleMixOutcome,
 } from './engine/regionalRules';
+import { useCloudSync } from './hooks/useCloudSync';
 import {
   applyTradeToProfile,
   getActiveDeck,
@@ -44,6 +49,7 @@ import type {
   TradeResolution,
   TradeRule,
 } from './types/tripleTriad';
+import { AccountSyncModal } from './components/AccountSyncModal';
 import { AtriumHome } from './components/AtriumHome';
 import { CardBinder } from './components/CardBinder';
 import { CustomMatchScreen } from './components/CustomMatchScreen';
@@ -51,6 +57,7 @@ import { DeckBuilder } from './components/DeckBuilder';
 import { HandSelectModal } from './components/HandSelectModal';
 import { MatchScreen } from './components/MatchScreen';
 import { MobileSheet } from './components/MobileSheet';
+import { SyncConflictModal } from './components/SyncConflictModal';
 import { WorldTourScreen } from './components/WorldTourScreen';
 
 type ActiveTab = 'atrium' | 'world' | 'decks' | 'custom' | 'binder';
@@ -97,8 +104,15 @@ export const App: React.FC = () => {
   } | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+
+  const handleApplyCloudProfile = useCallback((nextProfile: ProfileState) => {
+    setProfile(nextProfile);
+  }, []);
+
+  const cloudSync = useCloudSync(profile, handleApplyCloudProfile);
 
   useEffect(() => {
     saveProfile(profile);
@@ -440,6 +454,41 @@ export const App: React.FC = () => {
         )}
 
         <div className="tt-topbar-actions">
+          <button
+            type="button"
+            className={`tt-btn tt-btn--ghost tt-btn--sm tt-sync-pill is-${cloudSync.status}`}
+            aria-label="Arcade Cloud Sync Account"
+            title={
+              cloudSync.user
+                ? `Cloud Sync (${cloudSync.user.name}) — ${cloudSync.status}`
+                : 'Sign in for Cloud Save Sync'
+            }
+            onClick={() => {
+              soundEngine.playCursor();
+              setAccountOpen(true);
+            }}
+          >
+            {cloudSync.status === 'conflict' ? (
+              <AlertTriangle size={14} />
+            ) : cloudSync.status === 'syncing' ? (
+              <RefreshCw size={14} className="tt-spin" />
+            ) : cloudSync.status === 'synced' ? (
+              <Cloud size={14} />
+            ) : (
+              <CloudOff size={14} />
+            )}
+            <span className="tt-sync-pill__label">
+              {cloudSync.status === 'conflict'
+                ? 'Conflict'
+                : cloudSync.status === 'syncing'
+                ? 'Syncing'
+                : cloudSync.status === 'synced'
+                ? 'Synced'
+                : cloudSync.status === 'offline'
+                ? 'Offline'
+                : 'Cloud'}
+            </span>
+          </button>
           <button
             type="button"
             className={`tt-icon-btn ${profile.settings.soundEnabled ? 'is-active' : ''}`}
@@ -804,6 +853,29 @@ export const App: React.FC = () => {
           ))}
         </div>
       </MobileSheet>
+
+      <AccountSyncModal
+        open={accountOpen}
+        user={cloudSync.user}
+        status={cloudSync.status}
+        lastSyncedAt={cloudSync.lastSyncedAt}
+        syncedRevision={cloudSync.syncedRevision}
+        apiUrl={cloudSync.apiUrl}
+        providers={cloudSync.providers}
+        lastError={cloudSync.lastError}
+        onClose={() => setAccountOpen(false)}
+        onSignIn={cloudSync.signIn}
+        onSignUp={cloudSync.signUp}
+        onStartOAuth={cloudSync.startOAuth}
+        onSignOut={cloudSync.signOut}
+        onSyncNow={cloudSync.syncNow}
+        onSaveApiUrl={cloudSync.setApiUrlOverride}
+      />
+
+      <SyncConflictModal
+        conflict={cloudSync.conflict}
+        onResolve={cloudSync.resolveConflict}
+      />
     </div>
   );
 };

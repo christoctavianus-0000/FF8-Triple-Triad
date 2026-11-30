@@ -671,3 +671,41 @@ export function updateStatsAfterMatch(
     },
   };
 }
+
+export interface TripleTriadSaveSummary {
+  cardsCollected: number;
+  totalCards: number;
+  defeatedNpcs: number;
+  ccGroupStage: number;
+  queenQuestStep: number;
+  wins: number;
+  losses: number;
+}
+
+export function buildTripleTriadSummary(profile: ProfileState): TripleTriadSaveSummary {
+  return {
+    cardsCollected: profile.everCollectedIds.length,
+    totalCards: ALL_CARDS.length,
+    defeatedNpcs: profile.defeatedNpcIds.length,
+    ccGroupStage: profile.ccGroupStage,
+    queenQuestStep: profile.queenQuestStep,
+    wins: profile.stats.wins,
+    losses: profile.stats.losses,
+  };
+}
+
+export function isDefaultStarterProfile(profile: ProfileState): boolean {
+  const def = createDefaultProfile();
+  return (
+    profile.defeatedNpcIds.length === 0 &&
+    profile.ccGroupStage === 0 &&
+    profile.queenQuestStep === 0 &&
+    profile.stats.wins === 0 &&
+    profile.stats.losses === 0 &&
+    profile.stats.draws === 0 &&
+    profile.everCollectedIds.length === def.everCollectedIds.length &&
+    profile.activeDeckId === def.activeDeckId &&
+    JSON.stringify(profile.collection) === JSON.stringify(def.collection) &&
+    JSON.stringify(profile.decks) === JSON.stringify(def.decks)
+  );
+}
